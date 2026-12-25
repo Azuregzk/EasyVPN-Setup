@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Debian 12 / 13 原生双线路代理 + 伪装站 + 自动续期证书 + 裸连订阅 一键部署脚本
+# Debian 12 / 13 TCP+UDP双线路代理 + 自偷伪装站 + 自动续期证书  一键部署脚本
 # ------------------------------------------------------------------------------
 # 架构:
 #   - TCP 80    : Nginx（ACME HTTP-01 验证 & 强制 301 跳转 HTTPS，未知 IP 返回 444）
-#   - TCP 443   : Xray-core（VLESS + XHTTP + REALITY Self-Steal，X25519MLKEM768）
+#   - TCP 443   : Xray-core（VLESS + XHTTP + REALITY Self-Steal）
 #   - UDP 443   : Hysteria 2（HTTP/3 伪装反代，sniGuard: strict，端口跳跃）
 #   - UDP 跳跃  : iptables PREROUTING DNAT（默认 20000-50000 -> :443，systemd 持久化）
 #   - 本地 8443 : Nginx（TLS 1.3 + HTTP/2 + proxy_protocol + Alt-Svc h3，供 REALITY 回落）
@@ -12,8 +12,9 @@
 #   - 管理工具  : /usr/local/bin/vpn-status（查看状态 / 凭证 / 订阅 / 日志）
 #
 # 用法（支持环境变量传参或交互式提示）:
-#   sudo DOMAIN="www.example.com" bash deploy-dual-vpn.sh
-#   sudo DOMAIN="www.example.com" SUB_NAME="MyVPS-洛杉矶双线" VPS_BW_MBPS=100 CLIENT_UP_MBPS=40 bash deploy-dual-vpn.sh
+#   1. sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Azuregzk/EasyVPN-Setup/refs/heads/main/deploy-dual-vpn.sh)"
+#   2. sudo DOMAIN="www.example.com" SUB_NAME="MyVPS" VPS_BW_MBPS=100 CLIENT_UP_MBPS=40 /
+#       bash -c "$(curl -fsSL https://raw.githubusercontent.com/Azuregzk/EasyVPN-Setup/refs/heads/main/deploy-dual-vpn.sh)"
 # ==============================================================================
 set -euo pipefail
 
@@ -38,8 +39,13 @@ if [ -z "$DOMAIN" ]; then
   exit 1
 fi
 
-ACME_EMAIL="${ACME_EMAIL:-admin@${DOMAIN#www.}}"
-SUB_NAME="${SUB_NAME:-MyVPS-双线节点}"
+ROOT_DOMAIN="$(printf '%s\n' "$DOMAIN" | awk -F. '
+  NF<=2 { print $0; next }
+  $(NF-1) ~ /^(co|com|net|org|gov|edu|ac)$/ && length($NF)==2 { print $(NF-2)"."$(NF-1)"."$NF; next }
+  { print $(NF-1)"."$NF }
+')"
+ACME_EMAIL="${ACME_EMAIL:-admin@${ROOT_DOMAIN}}"
+SUB_NAME="${SUB_NAME:-MyVPS}"
 VPS_BW_MBPS="${VPS_BW_MBPS:-100}"
 CLIENT_UP_MBPS="${CLIENT_UP_MBPS:-40}"
 HOP_RANGE="${HOP_RANGE:-20000-50000}"
