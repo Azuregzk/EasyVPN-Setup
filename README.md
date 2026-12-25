@@ -1,4 +1,14 @@
 # VPS TCP-UDP双线路代理与自偷伪装站 - 脚本使用指南
+
+![License](https://img.shields.io/github/license/Azuregzk/EasyVPN-Setup?style=flat-square)
+![Stars](https://img.shields.io/github/stars/Azuregzk/EasyVPN-Setup?style=flat-square)
+![Last Commit](https://img.shields.io/github/last-commit/Azuregzk/EasyVPN-Setup?style=flat-square)
+![OS](https://img.shields.io/badge/Debian-12%20%7C%2013-A81D33?style=flat-square&logo=debian&logoColor=white)
+![TCP](https://img.shields.io/badge/TCP-VLESS%20%2B%20XHTTP%20%2B%20REALITY-2563EB?style=flat-square)
+![UDP](https://img.shields.io/badge/UDP-Hysteria%202-10B981?style=flat-square)
+![Client](https://img.shields.io/badge/Client-Mihomo%20%2F%20Clash-F59E0B?style=flat-square)
+![Client](https://img.shields.io/badge/Server-Xray+Hysteria2-F59E0B?style=flat-square)
+
 > 通过 [`deploy-dual-vpn.sh`](./deploy-dual-vpn.sh) 部署的 **Debian 12 / 13 原生双线路代理方案**（零面板、总常驻内存仅约 30 MB）。文档中的所有域名与 IP 均为示例占位符，使用时请替换为实际信息。
 
 ---
