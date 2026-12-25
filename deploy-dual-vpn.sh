@@ -30,25 +30,62 @@ if [ -f /etc/os-release ]; then
   echo "[INFO] 检测到系统: ${PRETTY_NAME:-unknown}"
 fi
 
-if [ -z "${DOMAIN:-}" ]; then
-  read -r -p "请输入已直连解析到本机的子域名（例如 www.example.com）: " DOMAIN
-fi
-DOMAIN="${DOMAIN//[[:space:]]/}"
-if [ -z "$DOMAIN" ]; then
-  echo "[ERROR] DOMAIN 不能为空！" >&2
-  exit 1
-fi
+prompt_var() {
+  local var_name="$1"
+  local prompt_text="$2"
+  local default_val="${3:-}"
+  local cur_val="${!var_name:-}"
+  local input=""
 
+  if [ -n "$cur_val" ]; then
+    return 0
+  fi
+
+  if [ "${AUTO_CONFIRM:-0}" = "1" ] && [ -n "$default_val" ]; then
+    printf -v "$var_name" '%s' "$default_val"
+    return 0
+  fi
+
+  if [ -n "$default_val" ]; then
+    read -r -p "${prompt_text} [默认: ${default_val}]: " input
+    input="${input#"${input%%[![:space:]]*}"}"
+    input="${input%"${input##*[![:space:]]}"}"
+    printf -v "$var_name" '%s' "${input:-$default_val}"
+  else
+    while [ -z "$input" ]; do
+      read -r -p "${prompt_text}（必填）: " input
+      input="${input//[[:space:]]/}"
+    done
+    printf -v "$var_name" '%s' "$input"
+  fi
+}
+
+# 1) 域名（必填，支持环境变量预设或交互输入）
+prompt_var DOMAIN "请输入已直连解析到本机的子域名（例如 www.example.com）"
+DOMAIN="${DOMAIN//[[:space:]]/}"
+
+# 2) 自动提取根域名用于默认邮箱
 ROOT_DOMAIN="$(printf '%s\n' "$DOMAIN" | awk -F. '
   NF<=2 { print $0; next }
   $(NF-1) ~ /^(co|com|net|org|gov|edu|ac)$/ && length($NF)==2 { print $(NF-2)"."$(NF-1)"."$NF; next }
   { print $(NF-1)"."$NF }
 ')"
-ACME_EMAIL="${ACME_EMAIL:-admin@${ROOT_DOMAIN}}"
-SUB_NAME="${SUB_NAME:-MyVPS}"
-VPS_BW_MBPS="${VPS_BW_MBPS:-100}"
-CLIENT_UP_MBPS="${CLIENT_UP_MBPS:-40}"
-HOP_RANGE="${HOP_RANGE:-20000-50000}"
+
+# 3) 逐项交互输入（已通过环境变量传入的项自动跳过；直接回车采用默认值）
+prompt_var SUB_NAME       "请输入 Clash 显示的订阅名称（无需带 .yaml）" "MyVPS"
+prompt_var VPS_BW_MBPS    "请输入 VPS 真实带宽上限 (Mbps)"              "100"
+prompt_var CLIENT_UP_MBPS "请输入本地宽带常用上行带宽 (Mbps)"           "40"
+prompt_var HOP_RANGE      "请输入 Hysteria 2 UDP 跳跃端口范围"          "20000-50000"
+prompt_var ACME_EMAIL     "请输入证书申请邮箱"                           "admin@${ROOT_DOMAIN}"
+
+if ! [[ "$VPS_BW_MBPS" =~ ^[0-9]+$ ]] || ! [[ "$CLIENT_UP_MBPS" =~ ^[0-9]+$ ]]; then
+  echo "[ERROR] 带宽参数必须为正整数！" >&2
+  exit 1
+fi
+if ! [[ "$HOP_RANGE" =~ ^[0-9]+-[0-9]+$ ]]; then
+  echo "[ERROR] HOP_RANGE 格式必须为 起始端口-结束端口（例如 20000-50000）！" >&2
+  exit 1
+fi
 HOP_START="${HOP_RANGE%-*}"
 HOP_END="${HOP_RANGE#*-}"
 
@@ -77,6 +114,14 @@ echo "  VPS / 客户端带宽   : ${VPS_BW_MBPS} Mbps / 上行 ${CLIENT_UP_MBPS}
 echo "  Hysteria2 跳跃端口 : UDP ${HOP_RANGE} -> 443"
 echo "  ACME 邮箱          : ${ACME_EMAIL}"
 echo "================================================================"
+
+if [ "${AUTO_CONFIRM:-0}" != "1" ]; then
+  read -r -p "确认以上配置并开始部署？[y/N]: " CONFIRM
+  case "${CONFIRM}" in
+    [yY]|[yY][eE][sS]) ;;
+    *) echo "[INFO] 已取消部署。"; exit 0 ;;
+  esac
+fi
 
 # ----------------------------- 2. 安装基础依赖与校验时间 -----------------------------
 echo "[STEP 1/9] 检查并安装基础依赖..."
